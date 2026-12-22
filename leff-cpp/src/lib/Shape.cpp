@@ -5,12 +5,14 @@
 #include "Shape.h"
 
 namespace leffler {
-
     static void set_color(SDL_Renderer *renderer, const Color &color) {
         SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
     }
 
-    Shape::Shape(const Vec2 pos, const Color color) : pos(pos), color(color) {
+    Shape::Shape(
+        const Vec2 pos,
+        const Color color
+    ) : pos(pos), color(color) {
     }
 
     Rect::Rect() : Shape({0.0f, 0.0f}, {0, 0, 0}) {
@@ -32,19 +34,19 @@ namespace leffler {
         }
     }
 
-    void Rect::draw(SDL_Renderer *renderer) {
+    void Rect::draw(SDL_Renderer *renderer) const {
         set_color(renderer, color);
-        rect = {.x = pos.x, .y = pos.y, .w = w, .h = h};
-        SDL_RenderFillRect(renderer, &rect);
+        const SDL_FRect r{.x = pos.x, .y = pos.y, .w = w, .h = h};
+        SDL_RenderFillRect(renderer, &r);
     }
 
-    void Circle::draw(SDL_Renderer *renderer) {
+    void Circle::draw(SDL_Renderer *renderer) const {
         set_color(renderer, color);
         SDL_RenderPoints(renderer, points.data(), static_cast<int>(points.size()));
     }
 
     void Circle::tick() {
-        for (auto &[x, y] : points) {
+        for (auto &[x, y]: points) {
             x += vel.x;
             y += vel.y;
         }

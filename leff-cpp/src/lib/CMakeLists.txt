@@ -8,6 +8,8 @@ add_library(leffler_engine STATIC
         Shape.cpp
         Shape.h
         Geom.cpp
+        DebugTextRenderer.h
+        DebugTextRenderer.cpp
 )
 
 target_include_directories(leffler_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

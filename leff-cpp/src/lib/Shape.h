@@ -20,7 +20,7 @@ namespace leffler {
 
         Vec2 pos{};
         Color color{0, 0, 0 ,0};
-        virtual void draw(SDL_Renderer *renderer) = 0;
+        virtual void draw(SDL_Renderer *renderer) const = 0;
     };
 
     class Rect : public Shape {
@@ -28,7 +28,7 @@ namespace leffler {
         Rect();
         explicit Rect(Vec2 pos, float w, float h, Color color);
         float w{}, h{};
-        void draw(SDL_Renderer *renderer) override;
+        void draw(SDL_Renderer *renderer) const override;
     private:
         SDL_FRect rect{};
     };
@@ -38,7 +38,7 @@ namespace leffler {
         explicit Circle(Vec2 pos, float radius, Color color);
         float radius;
         Vec2 vel{};
-        void draw(SDL_Renderer *renderer) override;
+        void draw(SDL_Renderer *renderer) const override;
         void tick();
     private:
         std::vector<SDL_FPoint> points{};

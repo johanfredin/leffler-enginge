@@ -33,6 +33,7 @@ namespace leffler {
         }
         SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
         SDL_SyncWindow(window);
+        log_info("Window created: w:%d, height:%d", width, height);
         return window;
     };
 

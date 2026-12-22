@@ -10,8 +10,8 @@
 #include "Input.h"
 
 namespace leffler {
-    static constexpr unsigned DEFAULT_WINDOW_WIDTH = 800;
-    static constexpr unsigned DEFAULT_WINDOW_HEIGHT = 600;
+    static constexpr unsigned DEFAULT_WINDOW_WIDTH = 1200;
+    static constexpr unsigned DEFAULT_WINDOW_HEIGHT = 900;
     static constexpr unsigned FPS = 1000 / 60;
 
     struct Color {
