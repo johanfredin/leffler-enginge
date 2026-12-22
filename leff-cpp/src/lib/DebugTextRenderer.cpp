@@ -20,9 +20,8 @@ namespace leffler {
             SDL_SetRenderScale(m_renderer, m_scale, m_scale);
             SDL_RenderDebugText(m_renderer, m_x / m_scale, m_y / m_scale, text.c_str());
             SDL_SetRenderScale(m_renderer, 1.0f, 1.0f);
-            return;
+        } else {
+            SDL_RenderDebugText(m_renderer, m_x, m_y, text.c_str());
         }
-
-        SDL_RenderDebugText(m_renderer, m_x, m_y, text.c_str());
     }
 }

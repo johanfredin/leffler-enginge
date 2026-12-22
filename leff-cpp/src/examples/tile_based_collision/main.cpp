@@ -41,9 +41,9 @@ namespace {
 
         const std::string m_str_map =
                 "22222222222222222222"
-                "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
+                "20000100000000000002"
+                "20000100000000000002"
+                "20000100000000000002"
                 "20000000000000000002"
                 "20000000000000000002"
                 "20000000000000000002"
@@ -59,6 +59,16 @@ namespace {
 
         // Helper vector for drawing the actual # symbols as rects
         std::vector<leffler::Rect> m_map;
+        void renderText() const {
+            const int x = static_cast<int>(m_player.bounds.pos.x);
+            const int tx = x >> 4;
+            const int y = static_cast<int>(m_player.bounds.pos.y);
+            const int ty = y >> 4;
+            dbgText.draw(
+                "Px=" + std::to_string(x) + " tx=" + std::to_string(tx) +
+                "\tPy=" + std::to_string(y) + " ty=" + std::to_string(ty)
+            );
+        }
 
     public:
         using Application::Application;
@@ -97,7 +107,7 @@ namespace {
                 collision_tile.draw(m_renderer);
             }
             m_player.bounds.draw(m_renderer);
-            dbgText.draw("Hellooooo");
+            renderText();
         }
 
         void tick() override {
