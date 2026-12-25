@@ -1,4 +1,4 @@
-#include <libintl.h>
+#include <algorithm>
 #include <unordered_map>
 
 #include "Application.h"
@@ -81,14 +81,19 @@ namespace {
         void renderText() {
             const int x = static_cast<int>(m_player.bounds.pos.x);
             const int y = static_cast<int>(m_player.bounds.pos.y);
-            // const int index = ty * N_COLS + tx;
             dbgText.println("Px=" + std::to_string(x) + ", py=" + std::to_string(y));
             const auto tl = leffler::geom::Vec2i(m_points[TOP_LEFT].pos) >> SHIFT;
             const auto tr = leffler::geom::Vec2i(m_points[TOP_RIGHT].pos) >> SHIFT;
             const auto bl = leffler::geom::Vec2i(m_points[BOTTOM_LEFT].pos) >> SHIFT;
             const auto br = leffler::geom::Vec2i(m_points[BOTTOM_RIGHT].pos) >> SHIFT;
-            dbgText.println(tl.dbgPrint() + "\t" + tr.dbgPrint());
-            dbgText.println(bl.dbgPrint() + "\t" + br.dbgPrint());
+            const auto btTl = static_cast<BlockType>(m_str_map[tl.y * N_COLS + tl.x] - '0');
+            const auto btTR = static_cast<BlockType>(m_str_map[tr.y * N_COLS + tr.x] - '0');
+            const auto btBL = static_cast<BlockType>(m_str_map[bl.y * N_COLS + bl.x] - '0');
+            const auto btBR = static_cast<BlockType>(m_str_map[br.y * N_COLS + br.x] - '0');
+
+
+            dbgText.println("{" + tl.toString() + ", o:" + std::to_string(btTl) + "}, {" + tr.toString() + ", o:" + std::to_string(btTR) + "}");
+            dbgText.println("{" + bl.toString() + ", o:" + std::to_string(btBL) + "}, {" + br.toString() + ", o:" + std::to_string(btBR) + "}");
             dbgText.reset();
         }
 
@@ -167,31 +172,38 @@ namespace {
 
             if (moved()) {
                 leffler::geom::Vec2f newPlayerPos = m_player.bounds.pos + m_player.vel;
-                m_player.bounds.pos = newPlayerPos;
-                if (moved()) {
-                    m_points[TOP_LEFT].pos = {m_player.bounds.pos.x, m_player.bounds.pos.y};
-                    m_points[TOP_RIGHT].pos = {
-                        m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE, m_player.bounds.pos.y
-                    };
-                    m_points[BOTTOM_LEFT].pos = {
-                        m_player.bounds.pos.x, m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
-                    };
-                    m_points[BOTTOM_RIGHT].pos = {
-                        m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE,
-                        m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
-                    };
+
+                // Clamp basic coords in screen pos so we don't drift off-screen :)
+                if (newPlayerPos.x < 0) {
+                    newPlayerPos.x = 0;
+                } else if (newPlayerPos.x + m_player.bounds.w > WINDOW_WIDTH) {
+                    newPlayerPos.x = WINDOW_WIDTH - m_player.bounds.w;
                 }
+                if (newPlayerPos.y < 0) {
+                    newPlayerPos.y = 0;
+                } else if (newPlayerPos.y + m_player.bounds.h > WINDOW_HEIGHT) {
+                    newPlayerPos.y = WINDOW_HEIGHT - m_player.bounds.h;
+                }
+                m_player.bounds.pos = newPlayerPos;
+
+
+                // Update corners
+                m_points[TOP_LEFT].pos = {m_player.bounds.pos.x, m_player.bounds.pos.y};
+                m_points[TOP_RIGHT].pos = {
+                    m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE, m_player.bounds.pos.y
+                };
+                m_points[BOTTOM_LEFT].pos = {
+                    m_player.bounds.pos.x, m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
+                };
+                m_points[BOTTOM_RIGHT].pos = {
+                    m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE,
+                    m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
+                };
+
+
+
             }
 
-            // Check for collision
-
-            // Heading right?
-            // if (m_player.vel.x > 0) {
-            //     const int right = static_cast<int>(newPlayerPos.x + m_player.bounds.w) >> 4;
-            //     if (const auto block_type = static_cast<BlockType>(m_str_map[right] - '0'); block_type != NONE) {
-            //         std::cout << "Collision with " << block_type << std::endl;
-            //     }
-            // }
         }
     };
 }

@@ -48,7 +48,7 @@ namespace leffler::geom {
         int x;
         int y;
 
-        [[nodiscard]] std::string dbgPrint() const;
+        [[nodiscard]] std::string toString() const;
     };
 }
 

@@ -16,7 +16,7 @@ namespace leffler::geom {
     Vec2i::Vec2i(const Vec2f pos): Vec2i(pos.x, pos.y) {
     }
 
-    std::string Vec2i::dbgPrint() const {
+    std::string Vec2i::toString() const {
         return "x:" + std::to_string(x) + ", y:" + std::to_string(y);
     }
 }
