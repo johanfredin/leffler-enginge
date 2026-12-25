@@ -4,29 +4,26 @@
 
 #ifndef LEFF_CPP_VECTOR_H
 #define LEFF_CPP_VECTOR_H
+#include <string>
 
 namespace leffler::geom {
-    class Vec2 {
+    class Vec2f {
     public:
-        Vec2();
+        Vec2f();
+        Vec2f(float x, float y);
 
-        Vec2(float x, float y);
-
-        Vec2 operator+(Vec2 const &other) const {
+        Vec2f operator+(Vec2f const &other) const {
             return {x + other.x, y + other.y};
         }
-
-        Vec2 operator/(const int &other) const {
+        Vec2f operator/(const int &other) const {
             return {x / other, y / other};
         }
-
-        Vec2 operator+=(Vec2 const &other) {
+        Vec2f operator+=(Vec2f const &other) {
             x += other.x;
             y += other.y;
             return *this;
         }
-
-        Vec2 operator-=(Vec2 const &other) {
+        Vec2f operator-=(Vec2f const &other) {
             x -= other.x;
             y -= other.y;
             return *this;
@@ -34,6 +31,24 @@ namespace leffler::geom {
 
         float x;
         float y;
+    };
+
+    class Vec2i {
+    public:
+        Vec2i(int x, int y);
+        Vec2i(float x, float y);
+        explicit Vec2i(Vec2f pos);
+
+        Vec2i operator>>(const int &shift) {
+            x >>= shift;
+            y >>= shift;
+            return *this;
+        }
+
+        int x;
+        int y;
+
+        [[nodiscard]] std::string dbgPrint() const;
     };
 }
 

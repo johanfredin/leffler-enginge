@@ -18,7 +18,7 @@ namespace leffler {
         float m_scale;
         float m_x = 0.0f;
         float m_y = 0.0f;
-
+        [[nodiscard]] bool isScale() const;
     public:
         explicit DebugTextRenderer(
             SDL_Renderer *renderer,
@@ -27,8 +27,10 @@ namespace leffler {
             float x = DEFAULT_X,
             float y = DEFAULT_Y
         );
-
-        void draw(const std::string &text) const;
+        void newLine();
+        void reset();
+        void print(const std::string &text) const;
+        void println(const std::string &text);
     };
 }
 

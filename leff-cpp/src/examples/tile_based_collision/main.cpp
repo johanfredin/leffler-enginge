@@ -1,3 +1,4 @@
+#include <libintl.h>
 #include <unordered_map>
 
 #include "Application.h"
@@ -20,7 +21,7 @@ namespace {
         static constexpr float VELOCITY = 4.33f;
 
         struct Player {
-            leffler::geom::Vec2 vel;
+            leffler::geom::Vec2f vel;
             leffler::shape::Rect bounds;
         };
 
@@ -36,7 +37,10 @@ namespace {
 
         leffler::DebugTextRenderer dbgText{m_renderer};
 
-        std::vector<leffler::shape::Point> m_points = std::vector(4, leffler::shape::Point{{0, 0}, {255, 0, 0}});
+        std::vector<leffler::shape::Point> m_points = std::vector(
+            4,
+            leffler::shape::Point{{0, 0}, {255, 0, 0}}
+        );
 
         enum BlockType: Uint8 {
             NONE = 0,
@@ -54,9 +58,9 @@ namespace {
         };
 
         const std::string m_str_map =
+                "00000000000000000000"
+                "00000000000000000000"
                 "22222222222222222222"
-                "20000100000000000002"
-                "20000100000000000002"
                 "20000100000000000002"
                 "20000000000000000002"
                 "20000000000000000002"
@@ -74,17 +78,18 @@ namespace {
         // Helper vector for drawing the actual # symbols as rects
         std::vector<leffler::shape::Rect> m_map;
 
-        void renderText() const {
+        void renderText() {
             const int x = static_cast<int>(m_player.bounds.pos.x);
-            const int tx = toTileSize(x);
             const int y = static_cast<int>(m_player.bounds.pos.y);
-            const int ty = toTileSize(y);
-            const int index = ty * N_COLS + tx;
-            dbgText.draw(
-                "Px=" + std::to_string(x) + " tx=" + std::to_string(tx) +
-                "\tPy=" + std::to_string(y) + " ty=" + std::to_string(ty) +
-                "\tidx " + std::to_string(index)
-            );
+            // const int index = ty * N_COLS + tx;
+            dbgText.println("Px=" + std::to_string(x) + ", py=" + std::to_string(y));
+            const auto tl = leffler::geom::Vec2i(m_points[TOP_LEFT].pos) >> SHIFT;
+            const auto tr = leffler::geom::Vec2i(m_points[TOP_RIGHT].pos) >> SHIFT;
+            const auto bl = leffler::geom::Vec2i(m_points[BOTTOM_LEFT].pos) >> SHIFT;
+            const auto br = leffler::geom::Vec2i(m_points[BOTTOM_RIGHT].pos) >> SHIFT;
+            dbgText.println(tl.dbgPrint() + "\t" + tr.dbgPrint());
+            dbgText.println(bl.dbgPrint() + "\t" + br.dbgPrint());
+            dbgText.reset();
         }
 
     public:
@@ -127,11 +132,11 @@ namespace {
 
             // Draw grid
             for (size_t row = 0; row < WINDOW_HEIGHT; row += TILE_SIZE) {
-                leffler::shape::Rect line{{0.0f, (float)row}, WINDOW_WIDTH, 2, {10, 100, 100}};
+                leffler::shape::Rect line{{0.0f, (float) row}, WINDOW_WIDTH, 2, {10, 100, 100}};
                 line.draw(m_renderer);
             }
             for (size_t col = 0; col < WINDOW_WIDTH; col += TILE_SIZE) {
-                leffler::shape::Rect line{{(float)col, 0.0f}, 2, WINDOW_HEIGHT, {10, 100, 100}};
+                leffler::shape::Rect line{{(float) col, 0.0f}, 2, WINDOW_HEIGHT, {10, 100, 100}};
                 line.draw(m_renderer);
             }
 
@@ -161,7 +166,7 @@ namespace {
             }
 
             if (moved()) {
-                leffler::geom::Vec2 newPlayerPos = m_player.bounds.pos + m_player.vel;
+                leffler::geom::Vec2f newPlayerPos = m_player.bounds.pos + m_player.vel;
                 m_player.bounds.pos = newPlayerPos;
                 if (moved()) {
                     m_points[TOP_LEFT].pos = {m_player.bounds.pos.x, m_player.bounds.pos.y};

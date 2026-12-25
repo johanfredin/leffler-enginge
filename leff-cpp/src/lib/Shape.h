@@ -16,9 +16,9 @@ namespace leffler::shape {
     public:
         virtual ~Shape() = default;
 
-        explicit Shape(geom::Vec2 pos, Color color);
+        explicit Shape(geom::Vec2f pos, Color color);
 
-        geom::Vec2 pos{};
+        geom::Vec2f pos{};
         Color color{0, 0, 0, 0};
 
         virtual void draw(SDL_Renderer *renderer) const = 0;
@@ -27,7 +27,7 @@ namespace leffler::shape {
     struct Rect : Shape {
         Rect();
 
-        explicit Rect(geom::Vec2 pos, float w, float h, Color color);
+        explicit Rect(geom::Vec2f pos, float w, float h, Color color);
 
         float w{}, h{};
 
@@ -38,10 +38,10 @@ namespace leffler::shape {
     };
 
     struct Circle : Shape {
-        explicit Circle(geom::Vec2 pos, float radius, Color color);
+        explicit Circle(geom::Vec2f pos, float radius, Color color);
 
         float radius;
-        geom::Vec2 vel{};
+        geom::Vec2f vel{};
 
         void draw(SDL_Renderer *renderer) const override;
 
@@ -52,7 +52,7 @@ namespace leffler::shape {
     };
 
     struct Point : Rect {
-        explicit Point(geom::Vec2 pos, Color color);
+        explicit Point(geom::Vec2f pos, Color color);
 
         static constexpr uint8_t SIZE = 4;
 
@@ -61,11 +61,11 @@ namespace leffler::shape {
 
     // Extremely basic, can only draw vertical or horizontal lines, not diagonal
     struct Line {
-        explicit Line(geom::Vec2 start, geom::Vec2 end, Color color);
+        explicit Line(geom::Vec2f start, geom::Vec2f end, Color color);
 
         static constexpr uint8_t SIZE = 1;
-        geom::Vec2 start;
-        geom::Vec2 end;
+        geom::Vec2f start;
+        geom::Vec2f end;
         Color color{0, 0, 0};
 
         void drawHorizontal(SDL_Renderer *renderer) const;

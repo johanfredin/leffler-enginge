@@ -10,7 +10,7 @@ namespace leffler::shape {
     }
 
     Shape::Shape(
-        const geom::Vec2 pos,
+        const geom::Vec2f pos,
         const Color color
     ) : pos(pos), color(color) {
     }
@@ -19,15 +19,15 @@ namespace leffler::shape {
         this->rect = {.x = 0, .y = 0, .w = 0, .h = 0};
     }
 
-    Rect::Rect(const geom::Vec2 pos, const float w, const float h, const Color color) : Shape(pos, color), w(w), h(h) {
+    Rect::Rect(const geom::Vec2f pos, const float w, const float h, const Color color) : Shape(pos, color), w(w), h(h) {
         this->rect = {.x = pos.x, .y = pos.y, .w = w, .h = h};
     }
 
-    Point::Point(const geom::Vec2 pos, const Color color): Rect(pos, SIZE, SIZE, color) {}
+    Point::Point(const geom::Vec2f pos, const Color color): Rect(pos, SIZE, SIZE, color) {}
 
-    Line::Line(const geom::Vec2 start, const geom::Vec2 end, const Color color): start(start), end(end), color(color) {}
+    Line::Line(const geom::Vec2f start, const geom::Vec2f end, const Color color): start(start), end(end), color(color) {}
 
-    Circle::Circle(const geom::Vec2 pos, const float radius, const Color color) : Shape(pos, color), radius(radius) {
+    Circle::Circle(const geom::Vec2f pos, const float radius, const Color color) : Shape(pos, color), radius(radius) {
         const float radius_squared = radius * radius;
         for (float x = -radius; x <= radius; x += 1.0f) {
             for (float y = -radius; y <= radius; y++) {
