@@ -5,18 +5,23 @@
 #include "Shape.h"
 
 static constexpr Uint8 TILE_SIZE = 32;
-static constexpr Uint8 N_TILES_X = 20;
-static constexpr Uint8 N_TILES_Y = 16;
-static constexpr int WINDOW_WIDTH = N_TILES_X * TILE_SIZE;
-static constexpr int WINDOW_HEIGHT = N_TILES_Y * TILE_SIZE;
+static constexpr Uint8 SHIFT = 5;
+static constexpr Uint8 N_COLS = 20;
+static constexpr Uint8 N_ROWS = 16;
+static constexpr int WINDOW_WIDTH = N_COLS * TILE_SIZE;
+static constexpr int WINDOW_HEIGHT = N_ROWS * TILE_SIZE;
+
+static constexpr int toTileSize(const int i) {
+    return i >> SHIFT;
+}
 
 namespace {
     class MyApp : public leffler::Application {
-        static constexpr float VELOCITY = 6.0f;
+        static constexpr float VELOCITY = 4.33f;
 
         struct Player {
-            leffler::Vec2 vel;
-            leffler::Rect bounds;
+            leffler::geom::Vec2 vel;
+            leffler::shape::Rect bounds;
         };
 
         Player m_player{
@@ -31,12 +36,21 @@ namespace {
 
         leffler::DebugTextRenderer dbgText{m_renderer};
 
+        std::vector<leffler::shape::Point> m_points = std::vector(4, leffler::shape::Point{{0, 0}, {255, 0, 0}});
+
         enum BlockType: Uint8 {
             NONE = 0,
             SOFT = 1,
             SOLID = 2,
             LADDER = 3,
             LADDER_TOP = 4
+        };
+
+        enum Corner: Uint8 {
+            TOP_LEFT = 0,
+            TOP_RIGHT = 1,
+            BOTTOM_LEFT = 2,
+            BOTTOM_RIGHT = 3
         };
 
         const std::string m_str_map =
@@ -48,25 +62,28 @@ namespace {
                 "20000000000000000002"
                 "20000000000000000002"
                 "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
+                "20004400000000000002"
+                "20003300000000000002"
+                "20003300000000000002"
+                "20003300000000000002"
+                "20003300000000000002"
                 "20000000000000000002"
                 "20000000000000000002"
                 "20000000000000000002";
 
         // Helper vector for drawing the actual # symbols as rects
-        std::vector<leffler::Rect> m_map;
+        std::vector<leffler::shape::Rect> m_map;
+
         void renderText() const {
             const int x = static_cast<int>(m_player.bounds.pos.x);
-            const int tx = x >> 4;
+            const int tx = toTileSize(x);
             const int y = static_cast<int>(m_player.bounds.pos.y);
-            const int ty = y >> 4;
+            const int ty = toTileSize(y);
+            const int index = ty * N_COLS + tx;
             dbgText.draw(
                 "Px=" + std::to_string(x) + " tx=" + std::to_string(tx) +
-                "\tPy=" + std::to_string(y) + " ty=" + std::to_string(ty)
+                "\tPy=" + std::to_string(y) + " ty=" + std::to_string(ty) +
+                "\tidx " + std::to_string(index)
             );
         }
 
@@ -83,15 +100,15 @@ namespace {
             };
 
             for (size_t i = 0; i < m_str_map.size(); ++i) {
-                const size_t cols = i % N_TILES_X;
-                const size_t rows = i / N_TILES_X;
+                const size_t cols = i % N_COLS;
+                const size_t rows = i / N_COLS;
 
                 // - '0' because just casting a char (which str[i] returns) results in the ascii number.
                 // Subtracting '0' means subtracting 48. Which results in the correct number
                 // Say char = '0' and I want it to be an int. Casting gives med 48, so subbing 48 gives me...0 -> correct
                 const auto block_type = static_cast<BlockType>(m_str_map[i] - '0');
                 const auto color = colorMap.at(block_type);
-                leffler::Rect collision_tile{
+                leffler::shape::Rect collision_tile{
                     {
                         static_cast<float>(cols * TILE_SIZE),
                         static_cast<float>(rows * TILE_SIZE),
@@ -103,11 +120,30 @@ namespace {
         }
 
         void render() override {
+            // Draw the tiles
             for (const auto &collision_tile: m_map) {
                 collision_tile.draw(m_renderer);
             }
+
+            // Draw grid
+            for (size_t row = 0; row < WINDOW_HEIGHT; row += TILE_SIZE) {
+                leffler::shape::Rect line{{0.0f, (float)row}, WINDOW_WIDTH, 2, {10, 100, 100}};
+                line.draw(m_renderer);
+            }
+            for (size_t col = 0; col < WINDOW_WIDTH; col += TILE_SIZE) {
+                leffler::shape::Rect line{{(float)col, 0.0f}, 2, WINDOW_HEIGHT, {10, 100, 100}};
+                line.draw(m_renderer);
+            }
+
             m_player.bounds.draw(m_renderer);
+            for (const auto &p: m_points) {
+                p.draw(m_renderer);
+            }
             renderText();
+        }
+
+        [[nodiscard]] bool moved() const {
+            return m_player.vel.x != 0.0f || m_player.vel.y != 0.0f;
         }
 
         void tick() override {
@@ -124,9 +160,33 @@ namespace {
                 m_player.vel.x = VELOCITY;
             }
 
-            // Resolve collision
-            leffler::Vec2 newPlayerPos = m_player.bounds.pos + m_player.vel;
-            m_player.bounds.pos = newPlayerPos;
+            if (moved()) {
+                leffler::geom::Vec2 newPlayerPos = m_player.bounds.pos + m_player.vel;
+                m_player.bounds.pos = newPlayerPos;
+                if (moved()) {
+                    m_points[TOP_LEFT].pos = {m_player.bounds.pos.x, m_player.bounds.pos.y};
+                    m_points[TOP_RIGHT].pos = {
+                        m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE, m_player.bounds.pos.y
+                    };
+                    m_points[BOTTOM_LEFT].pos = {
+                        m_player.bounds.pos.x, m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
+                    };
+                    m_points[BOTTOM_RIGHT].pos = {
+                        m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE,
+                        m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
+                    };
+                }
+            }
+
+            // Check for collision
+
+            // Heading right?
+            // if (m_player.vel.x > 0) {
+            //     const int right = static_cast<int>(newPlayerPos.x + m_player.bounds.w) >> 4;
+            //     if (const auto block_type = static_cast<BlockType>(m_str_map[right] - '0'); block_type != NONE) {
+            //         std::cout << "Collision with " << block_type << std::endl;
+            //     }
+            // }
         }
     };
 }

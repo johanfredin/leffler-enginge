@@ -5,10 +5,11 @@
 #ifndef LEFF_CPP_VECTOR_H
 #define LEFF_CPP_VECTOR_H
 
-namespace leffler {
+namespace leffler::geom {
     class Vec2 {
     public:
         Vec2();
+
         Vec2(float x, float y);
 
         Vec2 operator+(Vec2 const &other) const {
@@ -35,5 +36,6 @@ namespace leffler {
         float y;
     };
 }
+
 
 #endif //LEFF_CPP_VECTOR_H

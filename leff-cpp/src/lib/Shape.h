@@ -11,37 +11,65 @@
 #include "Application.h"
 #include "Geom.h"
 
-namespace leffler {
+namespace leffler::shape {
     class Shape {
     public:
         virtual ~Shape() = default;
 
-        explicit Shape(Vec2 pos, Color color);
+        explicit Shape(geom::Vec2 pos, Color color);
 
-        Vec2 pos{};
-        Color color{0, 0, 0 ,0};
+        geom::Vec2 pos{};
+        Color color{0, 0, 0, 0};
+
         virtual void draw(SDL_Renderer *renderer) const = 0;
     };
 
-    class Rect : public Shape {
-    public:
+    struct Rect : Shape {
         Rect();
-        explicit Rect(Vec2 pos, float w, float h, Color color);
+
+        explicit Rect(geom::Vec2 pos, float w, float h, Color color);
+
         float w{}, h{};
+
         void draw(SDL_Renderer *renderer) const override;
+
     private:
         SDL_FRect rect{};
     };
 
-    class Circle : public Shape {
-    public:
-        explicit Circle(Vec2 pos, float radius, Color color);
+    struct Circle : Shape {
+        explicit Circle(geom::Vec2 pos, float radius, Color color);
+
         float radius;
-        Vec2 vel{};
+        geom::Vec2 vel{};
+
         void draw(SDL_Renderer *renderer) const override;
+
         void tick();
+
     private:
         std::vector<SDL_FPoint> points{};
+    };
+
+    struct Point : Rect {
+        explicit Point(geom::Vec2 pos, Color color);
+
+        static constexpr uint8_t SIZE = 4;
+
+        void draw(SDL_Renderer *renderer) const override;
+    };
+
+    // Extremely basic, can only draw vertical or horizontal lines, not diagonal
+    struct Line {
+        explicit Line(geom::Vec2 start, geom::Vec2 end, Color color);
+
+        static constexpr uint8_t SIZE = 1;
+        geom::Vec2 start;
+        geom::Vec2 end;
+        Color color{0, 0, 0};
+
+        void drawHorizontal(SDL_Renderer *renderer) const;
+        void drawVertical(SDL_Renderer *renderer) const;
     };
 }
 
