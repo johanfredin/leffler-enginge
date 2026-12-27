@@ -5,6 +5,11 @@
 #include "DebugTextRenderer.h"
 #include "Shape.h"
 
+#define HEADING_RIGHT(n) (n) > 0.0f
+#define HEADING_LEFT(n) (n) < 0.0f
+#define HEADING_UP(n) (n) < 0.0f
+#define HEADING_DOWN(n) (n) > 0.0f
+
 static constexpr Uint8 TILE_SIZE = 32;
 static constexpr Uint8 SHIFT = 5;
 static constexpr Uint8 N_COLS = 20;
@@ -12,8 +17,8 @@ static constexpr Uint8 N_ROWS = 16;
 static constexpr int WINDOW_WIDTH = N_COLS * TILE_SIZE;
 static constexpr int WINDOW_HEIGHT = N_ROWS * TILE_SIZE;
 
-static constexpr int toTileSize(const int i) {
-    return i >> SHIFT;
+static constexpr int toTileSize(const float i) {
+    return static_cast<int>(i) >> SHIFT;
 }
 
 namespace {
@@ -23,18 +28,12 @@ namespace {
         struct Player {
             leffler::geom::Vec2f vel;
             leffler::shape::Rect bounds;
-            int width() {
-                return static_cast<int>(bounds.w);
-            }
-            int height() {
-                return static_cast<int>(bounds.h);
-            }
         };
 
         Player m_player{
             .vel = {0.0f, 0.0f},
             .bounds{
-                {32.0f, 64.0f},
+                {32.0f, 128.0f},
                 TILE_SIZE,
                 TILE_SIZE * 2,
                 {0xFF, 0xFF, 0xFF}
@@ -63,12 +62,18 @@ namespace {
             BOTTOM_RIGHT = 3
         };
 
-        // Retrieve the block type in the map for the current index
-        [[nodiscard]] BlockType tileAt(const int i) const  {
-            return static_cast<BlockType>(m_str_map[i] - '0');
-        }
-        [[nodiscard]] BlockType tileAt(const leffler::geom::Vec2i pos) const  {
+        [[nodiscard]] BlockType tileAt(const leffler::geom::Vec2i pos) const {
             return static_cast<BlockType>(m_str_map[pos.y * N_COLS + pos.x] - '0');
+        }
+
+        [[nodiscard]] bool isBlock(const float x, const float y) const {
+            return tileAt(leffler::geom::Vec2i{x, y} >> SHIFT) != NONE;
+        }
+
+        [[nodiscard]] bool isBlock(const std::initializer_list<std::pair<float, float> > points) const {
+            return std::ranges::any_of(points, [this](const auto &p) {
+                return isBlock(p.first, p.second);
+            });
         }
 
         const std::string m_str_map =
@@ -106,8 +111,12 @@ namespace {
             const auto btBR = tileAt(br);
 
 
-            dbgText.println("{" + tl.toString() + ", o:" + std::to_string(btTl) + "}, {" + tr.toString() + ", o:" + std::to_string(btTR) + "}");
-            dbgText.println("{" + bl.toString() + ", o:" + std::to_string(btBL) + "}, {" + br.toString() + ", o:" +std::to_string(btBR) + "}");
+            dbgText.println(
+                "{" + tl.toString() + ", o:" + std::to_string(btTl) + "}, {" + tr.toString() + ", o:" +
+                std::to_string(btTR) + "}");
+            dbgText.println(
+                "{" + bl.toString() + ", o:" + std::to_string(btBL) + "}, {" + br.toString() + ", o:" +
+                std::to_string(btBR) + "}");
             dbgText.reset();
         }
 
@@ -151,11 +160,11 @@ namespace {
 
             // Draw grid
             for (size_t row = 0; row < WINDOW_HEIGHT; row += TILE_SIZE) {
-                leffler::shape::Rect line{{0.0f, (float) row}, WINDOW_WIDTH, 2, {10, 100, 100}};
+                leffler::shape::Rect line{{0.0f, static_cast<float>(row)}, WINDOW_WIDTH, 2, {10, 100, 100}};
                 line.draw(m_renderer);
             }
             for (size_t col = 0; col < WINDOW_WIDTH; col += TILE_SIZE) {
-                leffler::shape::Rect line{{(float) col, 0.0f}, 2, WINDOW_HEIGHT, {10, 100, 100}};
+                leffler::shape::Rect line{{static_cast<float>(col), 0.0f}, 2, WINDOW_HEIGHT, {10, 100, 100}};
                 line.draw(m_renderer);
             }
 
@@ -175,87 +184,77 @@ namespace {
             // Update vel based on input
             if (m_input.m_up) {
                 m_player.vel.y = -VELOCITY;
-            } if (m_input.m_down) {
+            }
+            if (m_input.m_down) {
                 m_player.vel.y = VELOCITY;
             }
             if (m_input.m_left) {
                 m_player.vel.x = -VELOCITY;
-            } if (m_input.m_right) {
+            }
+            if (m_input.m_right) {
                 m_player.vel.x = VELOCITY;
             }
 
 
             // Resolve collision maddafakka
             if (moved()) {
-                leffler::geom::Vec2f newPlayerPos = m_player.bounds.pos + m_player.vel;
-                float &x = newPlayerPos.x;
-                float &y = newPlayerPos.y;
+                const auto [vx, vy] = std::pair{m_player.vel.x, m_player.vel.y};
+                float &x = m_player.bounds.pos.x;
+                float &y = m_player.bounds.pos.y;
                 const float w = m_player.bounds.w;
                 const float h = m_player.bounds.h;
 
-                // Clamp basic cords in screen pos so we don't drift off-screen :)
-                if (x < 0) {
-                    x = 0;
-                } else if (x + w > WINDOW_WIDTH) {
-                    x = WINDOW_WIDTH - w;
+                const bool movedOnXAxis = vx != 0.0f;
+                const bool movedOnYAxis = vy != 0.0f;
+
+                // check horizontal collision
+                x = std::clamp(x + vx, 0.0f, WINDOW_WIDTH - w);
+                if (movedOnXAxis) {
+                    // If we are heading right then the edge will be along the right corners (x + w), else along the left (x)
+                    const float edge = HEADING_RIGHT(vx) ? (x + w - 1) : x;
+                    // Points of intersect along the y-axis (left or right corners)
+                    const std::initializer_list<std::pair<float, float>> pointsOfIntersect{
+                        std::pair{edge, y},
+                        std::pair{edge, y + h / 2},
+                        std::pair{edge, y + (h - 1)}
+                    };
+                    if (isBlock(pointsOfIntersect)) {
+                        // We have hit a collision block TODO: Add ladders, soft etc
+                        const int col = toTileSize(edge);
+                        if (HEADING_RIGHT(vx)) {
+                            x = static_cast<float>(col) * TILE_SIZE - w;
+                        } else {
+                            x = static_cast<float>(col + 1) * TILE_SIZE;
+                        }
+                    }
                 }
-                if (y < 0) {
-                    y = 0;
-                } else if (y + h > WINDOW_HEIGHT) {
-                    y = WINDOW_HEIGHT - h;
+
+                // Check vertical collision
+                y = std::clamp(y + vy, 0.0f, WINDOW_HEIGHT - h);
+                if (movedOnYAxis) {
+                    const float edge = HEADING_DOWN(vy) ? (y + h - 1) : y;
+                    // Points of intersect along the x-axis (bottom or top corners)
+                    const std::initializer_list<std::pair<float, float>> pointsOfIntersect{
+                        std::pair{x, edge},
+                        std::pair{(x + w) - 1, edge},
+                    };
+                    if (isBlock(pointsOfIntersect)) {
+                        const int row = toTileSize(edge);
+                        if (HEADING_DOWN(vy)) {
+                            y = static_cast<float>(row) * TILE_SIZE - h;
+                        } else {
+                            y = static_cast<float>((row) + 1) * TILE_SIZE;
+                        }
+                    }
+
                 }
 
                 // Update corners
                 constexpr int cornerSize = leffler::shape::Point::SIZE;
-                m_points[TOP_LEFT].pos = newPlayerPos;
+                m_points[TOP_LEFT].pos = {x, y};
                 m_points[TOP_RIGHT].pos = {x + w - cornerSize, y};
                 m_points[BOTTOM_LEFT].pos = {x, y + h - cornerSize};
                 m_points[BOTTOM_RIGHT].pos = {x + w - cornerSize, y + h - cornerSize};
-
-
-                const auto &vel = m_player.vel;
-                if (vel.y < 0.0f) {
-                    // Heading up
-                    const auto &tl = leffler::geom::Vec2i{m_points[TOP_LEFT].pos} >> SHIFT;
-                    const auto &tr = leffler::geom::Vec2i{m_points[TOP_RIGHT].pos} >> SHIFT;
-                    const auto btTl = tileAt(tl.y * N_COLS + tl.x);
-                    const auto btTR = tileAt(tr.y * N_COLS + tr.x);
-                    if (btTl || btTR) {
-                        y = tl.y + 1 << SHIFT;
-                    }
-                } if (vel.y > 0.0f) {
-                    // Heading down
-                    const auto &bl = leffler::geom::Vec2i{m_points[BOTTOM_LEFT].pos} >> SHIFT;
-                    const auto &br = leffler::geom::Vec2i{m_points[BOTTOM_RIGHT].pos} >> SHIFT;
-                    const auto btBl = tileAt(bl);
-                    const auto btBR = tileAt(br);
-                    if (btBl || btBR) {
-                        y = (bl.y - 2) << SHIFT;
-                    }
-                }
-
-                if (vel.x < 0.0f) {
-                    // Heading left
-                    const auto &tl = leffler::geom::Vec2i{m_points[TOP_LEFT].pos} >> SHIFT;
-                    const auto &bl = leffler::geom::Vec2i{m_points[BOTTOM_LEFT].pos} >> SHIFT;
-                    const auto btTl = tileAt(tl);
-                    const auto btBL = tileAt(bl);
-                    if (btTl || btBL) {
-                        x = (tl.x + 1 << SHIFT) + 1.0f;
-                    }
-                }  if (vel.x > 0.0f) {
-                    // Heading right
-                    const auto &tR = leffler::geom::Vec2i{m_points[TOP_RIGHT].pos} >> SHIFT;
-                    const auto &bR = leffler::geom::Vec2i{m_points[BOTTOM_RIGHT].pos} >> SHIFT;
-                    const auto btTR = tileAt(tR);
-                    const auto btBR = tileAt(bR);
-                    if (btTR || btBR) {
-                        x = tR.x - 1 << SHIFT;
-                    }
-                }
-
-                // Update player pos with the resolved positions
-                m_player.bounds.pos = newPlayerPos;
             }
         }
     };
