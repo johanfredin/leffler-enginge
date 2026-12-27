@@ -23,6 +23,12 @@ namespace {
         struct Player {
             leffler::geom::Vec2f vel;
             leffler::shape::Rect bounds;
+            int width() {
+                return static_cast<int>(bounds.w);
+            }
+            int height() {
+                return static_cast<int>(bounds.h);
+            }
         };
 
         Player m_player{
@@ -57,13 +63,21 @@ namespace {
             BOTTOM_RIGHT = 3
         };
 
+        // Retrieve the block type in the map for the current index
+        [[nodiscard]] BlockType tileAt(const int i) const  {
+            return static_cast<BlockType>(m_str_map[i] - '0');
+        }
+        [[nodiscard]] BlockType tileAt(const leffler::geom::Vec2i pos) const  {
+            return static_cast<BlockType>(m_str_map[pos.y * N_COLS + pos.x] - '0');
+        }
+
         const std::string m_str_map =
                 "00000000000000000000"
                 "00000000000000000000"
                 "22222222222222222222"
                 "20000100000000000002"
                 "20000000000000000002"
-                "20000000000000000002"
+                "20000000002000000002"
                 "20000000000000000002"
                 "20000000000000000002"
                 "20004400000000000002"
@@ -86,14 +100,14 @@ namespace {
             const auto tr = leffler::geom::Vec2i(m_points[TOP_RIGHT].pos) >> SHIFT;
             const auto bl = leffler::geom::Vec2i(m_points[BOTTOM_LEFT].pos) >> SHIFT;
             const auto br = leffler::geom::Vec2i(m_points[BOTTOM_RIGHT].pos) >> SHIFT;
-            const auto btTl = static_cast<BlockType>(m_str_map[tl.y * N_COLS + tl.x] - '0');
-            const auto btTR = static_cast<BlockType>(m_str_map[tr.y * N_COLS + tr.x] - '0');
-            const auto btBL = static_cast<BlockType>(m_str_map[bl.y * N_COLS + bl.x] - '0');
-            const auto btBR = static_cast<BlockType>(m_str_map[br.y * N_COLS + br.x] - '0');
+            const auto btTl = tileAt(tl);
+            const auto btTR = tileAt(tr);
+            const auto btBL = tileAt(bl);
+            const auto btBR = tileAt(br);
 
 
             dbgText.println("{" + tl.toString() + ", o:" + std::to_string(btTl) + "}, {" + tr.toString() + ", o:" + std::to_string(btTR) + "}");
-            dbgText.println("{" + bl.toString() + ", o:" + std::to_string(btBL) + "}, {" + br.toString() + ", o:" + std::to_string(btBR) + "}");
+            dbgText.println("{" + bl.toString() + ", o:" + std::to_string(btBL) + "}, {" + br.toString() + ", o:" +std::to_string(btBR) + "}");
             dbgText.reset();
         }
 
@@ -145,10 +159,9 @@ namespace {
                 line.draw(m_renderer);
             }
 
+            // Draw player
             m_player.bounds.draw(m_renderer);
-            for (const auto &p: m_points) {
-                p.draw(m_renderer);
-            }
+
             renderText();
         }
 
@@ -159,51 +172,91 @@ namespace {
         void tick() override {
             m_player.vel = {0.0f, 0.0f};
 
+            // Update vel based on input
             if (m_input.m_up) {
                 m_player.vel.y = -VELOCITY;
-            } else if (m_input.m_down) {
+            } if (m_input.m_down) {
                 m_player.vel.y = VELOCITY;
             }
             if (m_input.m_left) {
                 m_player.vel.x = -VELOCITY;
-            } else if (m_input.m_right) {
+            } if (m_input.m_right) {
                 m_player.vel.x = VELOCITY;
             }
 
+
+            // Resolve collision maddafakka
             if (moved()) {
                 leffler::geom::Vec2f newPlayerPos = m_player.bounds.pos + m_player.vel;
+                float &x = newPlayerPos.x;
+                float &y = newPlayerPos.y;
+                const float w = m_player.bounds.w;
+                const float h = m_player.bounds.h;
 
-                // Clamp basic coords in screen pos so we don't drift off-screen :)
-                if (newPlayerPos.x < 0) {
-                    newPlayerPos.x = 0;
-                } else if (newPlayerPos.x + m_player.bounds.w > WINDOW_WIDTH) {
-                    newPlayerPos.x = WINDOW_WIDTH - m_player.bounds.w;
+                // Clamp basic cords in screen pos so we don't drift off-screen :)
+                if (x < 0) {
+                    x = 0;
+                } else if (x + w > WINDOW_WIDTH) {
+                    x = WINDOW_WIDTH - w;
                 }
-                if (newPlayerPos.y < 0) {
-                    newPlayerPos.y = 0;
-                } else if (newPlayerPos.y + m_player.bounds.h > WINDOW_HEIGHT) {
-                    newPlayerPos.y = WINDOW_HEIGHT - m_player.bounds.h;
+                if (y < 0) {
+                    y = 0;
+                } else if (y + h > WINDOW_HEIGHT) {
+                    y = WINDOW_HEIGHT - h;
                 }
-                m_player.bounds.pos = newPlayerPos;
-
 
                 // Update corners
-                m_points[TOP_LEFT].pos = {m_player.bounds.pos.x, m_player.bounds.pos.y};
-                m_points[TOP_RIGHT].pos = {
-                    m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE, m_player.bounds.pos.y
-                };
-                m_points[BOTTOM_LEFT].pos = {
-                    m_player.bounds.pos.x, m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
-                };
-                m_points[BOTTOM_RIGHT].pos = {
-                    m_player.bounds.pos.x + m_player.bounds.w - leffler::shape::Point::SIZE,
-                    m_player.bounds.pos.y + m_player.bounds.h - leffler::shape::Point::SIZE
-                };
+                constexpr int cornerSize = leffler::shape::Point::SIZE;
+                m_points[TOP_LEFT].pos = newPlayerPos;
+                m_points[TOP_RIGHT].pos = {x + w - cornerSize, y};
+                m_points[BOTTOM_LEFT].pos = {x, y + h - cornerSize};
+                m_points[BOTTOM_RIGHT].pos = {x + w - cornerSize, y + h - cornerSize};
 
 
+                const auto &vel = m_player.vel;
+                if (vel.y < 0.0f) {
+                    // Heading up
+                    const auto &tl = leffler::geom::Vec2i{m_points[TOP_LEFT].pos} >> SHIFT;
+                    const auto &tr = leffler::geom::Vec2i{m_points[TOP_RIGHT].pos} >> SHIFT;
+                    const auto btTl = tileAt(tl.y * N_COLS + tl.x);
+                    const auto btTR = tileAt(tr.y * N_COLS + tr.x);
+                    if (btTl || btTR) {
+                        y = tl.y + 1 << SHIFT;
+                    }
+                } if (vel.y > 0.0f) {
+                    // Heading down
+                    const auto &bl = leffler::geom::Vec2i{m_points[BOTTOM_LEFT].pos} >> SHIFT;
+                    const auto &br = leffler::geom::Vec2i{m_points[BOTTOM_RIGHT].pos} >> SHIFT;
+                    const auto btBl = tileAt(bl);
+                    const auto btBR = tileAt(br);
+                    if (btBl || btBR) {
+                        y = (bl.y - 2) << SHIFT;
+                    }
+                }
 
+                if (vel.x < 0.0f) {
+                    // Heading left
+                    const auto &tl = leffler::geom::Vec2i{m_points[TOP_LEFT].pos} >> SHIFT;
+                    const auto &bl = leffler::geom::Vec2i{m_points[BOTTOM_LEFT].pos} >> SHIFT;
+                    const auto btTl = tileAt(tl);
+                    const auto btBL = tileAt(bl);
+                    if (btTl || btBL) {
+                        x = (tl.x + 1 << SHIFT) + 1.0f;
+                    }
+                }  if (vel.x > 0.0f) {
+                    // Heading right
+                    const auto &tR = leffler::geom::Vec2i{m_points[TOP_RIGHT].pos} >> SHIFT;
+                    const auto &bR = leffler::geom::Vec2i{m_points[BOTTOM_RIGHT].pos} >> SHIFT;
+                    const auto btTR = tileAt(tR);
+                    const auto btBR = tileAt(bR);
+                    if (btTR || btBR) {
+                        x = tR.x - 1 << SHIFT;
+                    }
+                }
+
+                // Update player pos with the resolved positions
+                m_player.bounds.pos = newPlayerPos;
             }
-
         }
     };
 }
