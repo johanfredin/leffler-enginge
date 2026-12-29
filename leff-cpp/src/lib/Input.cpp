@@ -18,7 +18,7 @@ namespace leffler {
                 case SDL_EVENT_KEY_DOWN:
                     if (event.key.key == SDLK_UP) {
                         m_up = 1;
-                        log_debug("UP key pressed");
+                         log_debug("UP key pressed");
                     }
                     if (event.key.key == SDLK_DOWN) {
                         m_down = 1;
@@ -31,6 +31,10 @@ namespace leffler {
                     if (event.key.key == SDLK_RIGHT) {
                         m_right = 1;
                         log_debug("RIGHT key pressed");
+                    }
+                    if (event.key.key == SDLK_SPACE) {
+                        m_jump = 1;
+                        log_debug("JUMP key pressed");
                     }
                     break;
                 case SDL_EVENT_KEY_UP:
@@ -52,6 +56,10 @@ namespace leffler {
                     if (event.key.key == SDLK_RIGHT) {
                         log_debug("RIGHT key released");
                         m_right = 0;
+                    }
+                    if (event.key.key == SDLK_SPACE) {
+                        m_jump = 0;
+                        log_debug("JUMP key released");
                     }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:

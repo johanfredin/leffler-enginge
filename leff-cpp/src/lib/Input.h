@@ -13,7 +13,8 @@ namespace leffler {
         uint8_t m_down: 1;
         uint8_t m_left: 1;
         uint8_t m_right: 1;
-        uint8_t m_quit: 4;
+        uint8_t m_jump: 1;
+        uint8_t m_quit: 3;
 
         void handle();
     };
