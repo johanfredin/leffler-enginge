@@ -10,41 +10,76 @@
 #define HEADING_UP(n) (n) < 0.0f
 #define HEADING_DOWN(n) (n) > 0.0f
 
-static constexpr Uint8 TILE_SIZE = 32;
-static constexpr Uint8 SHIFT = 5;
-static constexpr Uint8 N_COLS = 20;
-static constexpr Uint8 N_ROWS = 16;
-static constexpr int WINDOW_WIDTH = N_COLS * TILE_SIZE;
-static constexpr int WINDOW_HEIGHT = N_ROWS * TILE_SIZE;
-
-
-static constexpr float GRAVITY = 1.5f;
-static constexpr float MAX_GRAVITY = 20;
-static constexpr float JUMP_FORCE = -GRAVITY * 4;
-static constexpr float JUMP_MAX = JUMP_FORCE * 2;
-
-static constexpr int toTileSize(const float i) {
-    return static_cast<int>(i) >> SHIFT;
-}
-
 namespace {
+    constexpr Uint8 TILE_SIZE = 32;
+    constexpr Uint8 SHIFT = 5;
+    constexpr Uint8 N_COLS = 20;
+    constexpr Uint8 N_ROWS = 16;
+    constexpr int WINDOW_WIDTH = N_COLS * TILE_SIZE;
+    constexpr int WINDOW_HEIGHT = N_ROWS * TILE_SIZE;
+    constexpr float GRAVITY = 1.5f;
+    constexpr float MAX_GRAVITY = 20;
+    constexpr float JUMP_FORCE = -GRAVITY * 4;
+    constexpr float JUMP_MAX = JUMP_FORCE * 2;
+    constexpr float VELOCITY = 4.33f;
+    constexpr Uint8 COYOTE_FRAMES = 3;
+
+
+    enum State {
+        JUMPING,
+        FALLING,
+        GROUNDED,
+        CLIMBING
+    };
+
+    struct Player {
+        leffler::geom::Vec2f vel;
+        leffler::shape::Rect bounds;
+        State state;
+        bool onLadderTop = false;
+        bool onSoftBlock = false;
+        bool shimmyDown = false;
+        Uint8 coyoteFrames = COYOTE_FRAMES;
+    };
+
+    enum BlockType: Uint8 {
+        NONE = 0,
+        SOFT = 1,
+        SOLID = 2,
+        LADDER = 3,
+        LADDER_TOP = 4
+    };
+
+    enum Corner: Uint8 {
+        TOP_LEFT = 0,
+        TOP_RIGHT = 1,
+        BOTTOM_LEFT = 2,
+        BOTTOM_RIGHT = 3
+    };
+
+    const std::string m_str_map =
+            "00000000000000000000"
+            "00000000000000000000"
+            "22222222222222222222"
+            "20000000000000000002"
+            "20000000000000000002"
+            "20000000000000000002"
+            "20000000000000000002"
+            "20000000000000000002"
+            "21111411100111242222"
+            "20000300000000030002"
+            "20000300000000030002"
+            "20000300000000030002"
+            "20000300000000030002"
+            "20000001111110030002"
+            "20000000000000030002"
+            "22222222222211222222";
+
+    // Helper vector for drawing the actual # symbols as rects
+    std::vector<leffler::shape::Rect> m_map;
+
     class MyApp : public leffler::Application {
-        static constexpr float VELOCITY = 4.33f;
-
-        enum State {
-            JUMPING,
-            FALLING,
-            GROUNDED,
-            CLIMBING
-        };
-
-        struct Player {
-            leffler::geom::Vec2f vel;
-            leffler::shape::Rect bounds;
-            State state;
-            bool onLadderTop = false;
-        };
-
+    private:
         Player m_player{
             .vel = {0.0f, 0.0f},
             .bounds{
@@ -54,7 +89,6 @@ namespace {
                 {0xFF, 0xFF, 0xFF}
             },
             .state = FALLING
-
         };
 
         leffler::DebugTextRenderer dbgText{m_renderer};
@@ -67,65 +101,13 @@ namespace {
             }
         };
 
-        enum BlockType: Uint8 {
-            NONE = 0,
-            SOFT = 1,
-            SOLID = 2,
-            LADDER = 3,
-            LADDER_TOP = 4
-        };
-
-        enum Corner: Uint8 {
-            TOP_LEFT = 0,
-            TOP_RIGHT = 1,
-            BOTTOM_LEFT = 2,
-            BOTTOM_RIGHT = 3
-        };
-
-
-        [[nodiscard]] BlockType tileAt(const leffler::geom::Vec2i pos) const {
-            return static_cast<BlockType>(m_str_map[pos.y * N_COLS + pos.x] - '0');
-        }
-
-        [[nodiscard]] BlockType tileAt(
-            const std::initializer_list<std::pair<float, float> > points) const {
-            for (const auto &[x, y]: points) {
-                const auto tileVec = leffler::geom::Vec2i{x, y} >> SHIFT;
-                if (BlockType block = tileAt(tileVec); block != NONE) {
-                    return block;
-                }
-            }
-            return NONE;
-        }
-
-        const std::string m_str_map =
-                "00000000000000000000"
-                "00000000000000000000"
-                "22222222222222222222"
-                "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
-                "20000000000000000002"
-                "21111411100111111112"
-                "20000300000000000002"
-                "20000300000000030002"
-                "20000300000000030002"
-                "20000300000000030002"
-                "20000000000000030002"
-                "20000000000000030002"
-                "22222222222200222222";
-
-        // Helper vector for drawing the actual # symbols as rects
-        std::vector<leffler::shape::Rect> m_map;
-
         void renderText() {
             const int x = static_cast<int>(m_player.bounds.pos.x);
             const int y = static_cast<int>(m_player.bounds.pos.y);
             dbgText.println(
                 "Px=" + std::to_string(x) + ", py=" + std::to_string(y) +
                 ", state=" + std::to_string(m_player.state) + ", vx=" + std::to_string((int) m_player.vel.x) + ", vy=" +
-                std::to_string((int) m_player.vel.y));
+                std::to_string((int) m_player.vel.y) + ", s=" +std::to_string( m_player.onSoftBlock));
 
             const auto tl = leffler::geom::Vec2i(m_points[TOP_LEFT].pos) >> SHIFT;
             const auto tr = leffler::geom::Vec2i(m_points[TOP_RIGHT].pos) >> SHIFT;
@@ -200,141 +182,225 @@ namespace {
             renderText();
         }
 
-        [[nodiscard]] bool moved() const {
-            return m_player.vel.x != 0.0f || m_player.vel.y != 0.0f;
+        void tick() override {
+            // Input functions set speed and state
+            applyGravity();
+            handleClimbing();
+            handleWalking();
+            handleShimmyDown();
+            handleJumping();
+
+            // Movement functions, move on one axis and resolve collision
+            moveX();
+            moveY();
+
+            // For debug logging only
+            updateCorners();
         }
 
-        void tick() override {
-            m_player.vel.x = 0.0f;
+    private:
+        void applyGravity() {
             if (m_player.state == CLIMBING) {
                 m_player.vel.y = 0;
             } else {
-                m_player.vel.y += GRAVITY;
-                if (m_player.vel.y > MAX_GRAVITY) {
-                    m_player.vel.y = MAX_GRAVITY;
-                }
+                m_player.vel.y = std::min(m_player.vel.y + GRAVITY, MAX_GRAVITY);
             }
+        }
 
-            const auto &b = m_player.bounds;
-            const float cx = b.pos.x + b.w / 2;
+        void handleClimbing() {
+            const auto &pb = m_player.bounds;
+            const float centerX = pb.pos.x + pb.w / 2;
 
-            const auto isLadder = [this, cx](const float py) {
-                const auto t = tileAt(leffler::geom::Vec2i{cx, py} >> SHIFT);
-                return t == LADDER || t == LADDER_TOP;
+            const auto isLadder = [centerX](const float py) {
+                const auto vec2Tiled = toTiledVec2(centerX, py);
+                const auto block = tileAt(vec2Tiled);
+                return block == LADDER || block == LADDER_TOP;
             };
-            const bool onLadder = isLadder(b.pos.y + b.h / 2) || isLadder(b.pos.y + b.h - 1);
+            const bool onLadder = isLadder(pb.pos.y + pb.h / 2) || isLadder(pb.pos.y + pb.h - 1);
 
-            const bool climbUp = m_input.m_up && onLadder;
-            const bool climbDown = m_input.m_down && (onLadder || m_player.onLadderTop);
+            const bool isClimbingUp = m_input.m_up && onLadder;
+            const bool isClimbingDown = m_input.m_down && (onLadder || m_player.onLadderTop);
 
-            if (climbUp || climbDown) {
+            if (isClimbingUp || isClimbingDown) {
                 m_player.state = CLIMBING;
-                m_player.vel.y = climbUp ? -VELOCITY : VELOCITY;
-                m_player.bounds.pos.x = static_cast<float>(toTileSize(cx) * TILE_SIZE);
+                m_player.vel.y = isClimbingUp ? -VELOCITY : VELOCITY;
+                m_player.bounds.pos.x = static_cast<float>(toTileSize(centerX) * TILE_SIZE); // Snap X to ladder
             } else if (m_player.state == CLIMBING && !onLadder) {
                 m_player.state = FALLING;
             }
+        }
 
-            if (m_input.m_left && m_player.state != CLIMBING) {
-                m_player.vel.x = -VELOCITY;
+        void handleWalking() {
+            m_player.vel.x = 0.0f;
+            if (m_player.state == CLIMBING) {
+                // No x vel applied if on ladder
+                return;
             }
-            if (m_input.m_right && m_player.state != CLIMBING) {
+            if (m_input.m_left) {
+                m_player.vel.x = -VELOCITY;
+            } else if (m_input.m_right) {
                 m_player.vel.x = VELOCITY;
             }
+        }
+
+        void handleShimmyDown() {
+            if (m_player.state == GROUNDED && m_player.onSoftBlock) {
+                if (m_input.m_down && m_input.m_jump) {
+                    m_player.bounds.pos.y += TILE_SIZE;
+                    m_player.state = FALLING;
+                }
+            }
+        }
+
+        void handleJumping() {
             if (m_input.m_jump) {
-                if (m_player.state == GROUNDED) {
+                if (m_player.state == GROUNDED && m_player.coyoteFrames > 0) {
+                    // Jump if grounded
                     m_player.state = JUMPING;
                 } else if (m_player.state == CLIMBING) {
+                    // Let go off ladder
                     m_player.state = FALLING;
                 }
             }
 
-
-            if (m_player.state == JUMPING && m_player.vel.y > JUMP_MAX) {
-                m_player.vel.y += JUMP_FORCE;
-            } else if (m_player.state != CLIMBING) {
-                m_player.state = FALLING;
-            }
-
-
-            // Resolve collision maddafakka
-            if (moved()) {
-                const auto [vx, vy] = std::pair{m_player.vel.x, m_player.vel.y};
-                float &x = m_player.bounds.pos.x;
-                float &y = m_player.bounds.pos.y;
-                const float w = m_player.bounds.w;
-                const float h = m_player.bounds.h;
-
-                const bool movedOnXAxis = vx != 0.0f;
-                const bool movedOnYAxis = vy != 0.0f;
-
-                // check horizontal collision
-                x = std::clamp(x + vx, 0.0f, WINDOW_WIDTH - w);
-                if (movedOnXAxis) {
-                    // If we are heading right then the edge will be along the right corners (x + w), else along the left (x)
-                    const float edge = HEADING_RIGHT(vx) ? (x + w - 1) : x;
-                    // Points of intersect along the y-axis (left or right corners)
-                    const std::initializer_list<std::pair<float, float> > pointsOfIntersect{
-                        std::pair{edge, y},
-                        std::pair{edge, y + h / 2},
-                        std::pair{edge, y + (h - 1)}
-                    };
-                    const BlockType block = tileAt(pointsOfIntersect);
-                    const int col = toTileSize(edge);
-                    if (block == SOLID) {
-                        // We have hit a collision block TODO: Add ladders, soft etc
-                        if (HEADING_RIGHT(vx)) {
-                            x = static_cast<float>(col) * TILE_SIZE - w;
-                        } else {
-                            x = static_cast<float>(col + 1) * TILE_SIZE;
-                        }
-                    }
+            if (m_player.state == JUMPING) {
+                if (--m_player.coyoteFrames == 0) {
+                    m_player.coyoteFrames = 0;
                 }
 
-                // Check vertical collision
-                y = std::clamp(y + vy, 0.0f, WINDOW_HEIGHT - h);
-                m_player.onLadderTop = false;
-                if (movedOnYAxis) {
-                    const float edge = HEADING_DOWN(vy) ? (y + h - 1) : y;
-                    // Points of intersect along the x-axis (bottom or top corners)
-                    const std::initializer_list<std::pair<float, float> > pointsOfIntersect{
-                        std::pair{x, edge},
-                        std::pair{(x + w) - 1, edge},
-                    };
-                    const BlockType block = tileAt(pointsOfIntersect);
-                    const int row = toTileSize(edge);
-                    // While climbing, only solid blocks stop us
-                    if (block != NONE && (m_player.state != CLIMBING || block == SOLID)) {
-                        if (HEADING_DOWN(vy)) {
-                            switch (block) {
-                                case SOLID:
-                                case SOFT:
-                                case LADDER_TOP:
-                                    // Check the center, since a neighboring tile may be the first hit
-                                    m_player.onLadderTop =
-                                            tileAt(leffler::geom::Vec2i{x + w / 2, edge} >> SHIFT) == LADDER_TOP;
-                                    y = static_cast<float>(row) * TILE_SIZE - h;
-                                    m_player.state = GROUNDED;
-                                    m_player.vel.y = 0;
-                                    break;
-                                default:
-                                    break;
-                            }
-                        } else {
-                            if (block == SOLID) {
-                                y = static_cast<float>((row) + 1) * TILE_SIZE;
-                            }
-                        }
-                    }
+                if (m_player.vel.y > JUMP_MAX) {
+                    m_player.vel.y += JUMP_FORCE;
+                } else {
+                    // Start descending
+                    m_player.state = FALLING;
                 }
-
-                // Update corners
-                constexpr int cornerSize = leffler::shape::Point::SIZE;
-                m_points[TOP_LEFT].pos = {x, y};
-                m_points[TOP_RIGHT].pos = {x + w - cornerSize, y};
-                m_points[BOTTOM_LEFT].pos = {x, y + h - cornerSize};
-                m_points[BOTTOM_RIGHT].pos = {x + w - cornerSize, y + h - cornerSize};
             }
+        }
+
+        void moveX() {
+            const float vx = m_player.vel.x;
+            if (vx == 0.0f) {
+                return;
+            }
+            const float w = m_player.bounds.w;
+            const float h = m_player.bounds.h;
+            const float y = m_player.bounds.pos.y;
+
+            float &xPos = m_player.bounds.pos.x;
+            xPos = std::clamp(xPos + vx, 0.0f, WINDOW_WIDTH - w);
+
+            const bool headingRight = vx > 0;
+            const float edge = headingRight ? (xPos + w - 1) : xPos;
+
+            const std::initializer_list<std::pair<float, float> > pointsOfIntersect = {
+                {edge, y},
+                {edge, y + h / 2},
+                {edge, y + h - 1}
+            };
+            if (tileAt(pointsOfIntersect) == SOLID) {
+                const int col = toTileSize(edge);
+                // Set resolved x position
+                xPos = headingRight ? tileToPx(col) - w : tileToPx(col + 1);
+            }
+        }
+
+        void moveY() {
+            // Initial state
+            m_player.onLadderTop = false;
+
+            const float vy = m_player.vel.y;
+            if (vy == 0.0f) {
+                return;
+            }
+            const float w = m_player.bounds.w;
+            const float h = m_player.bounds.h;
+            const float x = m_player.bounds.pos.x;
+            float &yPos = m_player.bounds.pos.y;
+
+            yPos = std::clamp(yPos + vy, 0.0f, WINDOW_HEIGHT - h);
+
+            const bool headingDown = vy > 0.0f;
+            const float edge = headingDown ? yPos + h - 1 : yPos;
+            const int row = toTileSize(edge);
+
+            const std::initializer_list<std::pair<float, float> > pointsOfIntersect = {
+                {x, edge},
+                {x + w - 1, edge}
+            };
+            const BlockType block = tileAt(pointsOfIntersect);
+
+            if (headingDown && canLandOn(block)) {
+                // Check the center, since a neighboring tile may be the first hit
+                const auto convertedPos = toTiledVec2(x + w / 2, edge);
+                m_player.onLadderTop = tileAt(convertedPos) == LADDER_TOP;
+                m_player.state = GROUNDED;
+                m_player.onSoftBlock = block == SOFT;
+                m_player.coyoteFrames = COYOTE_FRAMES;
+                m_player.vel.y = 0.0f;
+                yPos = tileToPx(row) - h;
+                return;
+            }
+
+            if (!headingDown && block == SOLID) {
+                yPos = tileToPx(row + 1); // hit our head
+            }
+
+            if (m_player.state == GROUNDED) {
+                if (-- m_player.coyoteFrames <= 0) {
+                    m_player.state = FALLING; // walked off an edge
+                }
+            }
+        }
+
+        void updateCorners() {
+            constexpr int cornerSize = leffler::shape::Point::SIZE;
+            const auto &[x, y] = m_player.bounds.pos;
+            const float right = x + m_player.bounds.w - cornerSize;
+            const float bottom = y + m_player.bounds.h - cornerSize;
+            m_points[TOP_LEFT].pos = {x, y};
+            m_points[TOP_RIGHT].pos = {right, y};
+            m_points[BOTTOM_LEFT].pos = {x, bottom};
+            m_points[BOTTOM_RIGHT].pos = {right, bottom};
+        }
+
+        // Helpers
+        static BlockType tileAt(const leffler::geom::Vec2i pos) {
+            return static_cast<BlockType>(m_str_map[pos.y * N_COLS + pos.x] - '0');
+        }
+
+        static BlockType tileAt(
+            const std::initializer_list<std::pair<float, float> > points) {
+            for (const auto &[x, y]: points) {
+                const auto tileVec = toTiledVec2(x, y);
+                if (const BlockType block = tileAt(tileVec); block != NONE) {
+                    return block;
+                }
+            }
+            return NONE;
+        }
+
+        constexpr int toTileSize(const float i) {
+            return static_cast<int>(i) >> SHIFT;
+        }
+
+        constexpr float tileToPx(const int i) {
+            return static_cast<float>(i << SHIFT);
+        }
+
+        [[nodiscard]] bool canLandOn(const BlockType block) const {
+            if (m_player.state == CLIMBING) {
+                return block == SOLID;
+            }
+            return block == SOLID || block == SOFT || block == LADDER_TOP;
+        }
+
+        static bool isLadder(const float x, const float y) {
+            const BlockType block = tileAt(toTiledVec2(x, y));
+            return block == LADDER || block == LADDER_TOP;
+        }
+
+        static leffler::geom::Vec2i toTiledVec2(const float x, const float y) {
+            return leffler::geom::Vec2i{x, y} >> SHIFT;
         }
     };
 };
