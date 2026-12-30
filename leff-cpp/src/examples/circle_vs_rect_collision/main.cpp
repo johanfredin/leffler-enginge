@@ -6,13 +6,13 @@ static constexpr float VELOCITY = 10.0f;
 
 namespace {
     class MyApp : public leffler::Application {
-        leffler::Rect rect{
+        leffler::shape::Rect rect{
             {350.0f, 250.0f},
             128.0f,
             128.0f,
             {0xFF, 0xFF, 0xFF}
         };
-        leffler::Circle circle{
+        leffler::shape::Circle circle{
             {120.0f, 120.0f},
             25.0f,
             {0x0F, 0xF0, 0xFF}

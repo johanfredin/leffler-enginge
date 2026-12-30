@@ -1,7 +1,7 @@
 #ifndef libfaafo_DGB_H
 #define libfaafo_DGB_H
 
-// #define NDEBUG 0
+#define NDEBUG
 
 #include <stdio.h>
 #include <errno.h>

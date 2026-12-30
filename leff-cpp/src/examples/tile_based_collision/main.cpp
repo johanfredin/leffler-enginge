@@ -310,7 +310,7 @@ namespace {
                                 case SOLID:
                                 case SOFT:
                                 case LADDER_TOP:
-                                    // Check the center, since a neighbouring tile may be the first hit
+                                    // Check the center, since a neighboring tile may be the first hit
                                     m_player.onLadderTop =
                                             tileAt(leffler::geom::Vec2i{x + w / 2, edge} >> SHIFT) == LADDER_TOP;
                                     y = static_cast<float>(row) * TILE_SIZE - h;

@@ -7,7 +7,6 @@
 #include "log.h"
 
 namespace leffler {
-
     static uint64_t delta_time = 0;
     static uint64_t previous_frame_time = 0;
 
@@ -20,7 +19,8 @@ namespace leffler {
         exit(1);
     }
 
-    static SDL_Window *create_window(const std::string &title, const int width, const int height, const bool fullscreen) {
+    static SDL_Window *create_window(const std::string &title, const int width, const int height,
+                                     const bool fullscreen) {
         uint64_t flags = SDL_WINDOW_RESIZABLE;
         if (fullscreen) {
             flags |= SDL_WINDOW_FULLSCREEN;
@@ -57,7 +57,8 @@ namespace leffler {
         // Wait some time until the reach the target frame time in milliseconds
 
         // Only delay execution if we are running too fast
-        if (const uint64_t time_to_wait = FPS - (SDL_GetTicks() - previous_frame_time); time_to_wait > 0 && time_to_wait <= FPS) {
+        if (const uint64_t time_to_wait = FPS - (SDL_GetTicks() - previous_frame_time);
+            time_to_wait > 0 && time_to_wait <= FPS) {
             SDL_Delay(time_to_wait);
         }
 
@@ -65,7 +66,6 @@ namespace leffler {
         delta_time = (SDL_GetTicks() - previous_frame_time) / 1000;
 
         previous_frame_time = SDL_GetTicks();
-
     }
 
     Application::Application(
@@ -74,10 +74,9 @@ namespace leffler {
         const int w_height,
         const bool fullscreen,
         const Color clear_color) : m_clear_color(clear_color),
-                                    m_window_width(w_width),
-                                    m_window_height(w_height),
-                                    m_fullscreen(fullscreen) {
-
+                                   m_window_width(w_width),
+                                   m_window_height(w_height),
+                                   m_fullscreen(fullscreen) {
         // Init SDL
         init_subsystem();
 
@@ -111,7 +110,8 @@ namespace leffler {
         SDL_Quit();
     }
 
-    Color::Color(const uint8_t r, const uint8_t g, const uint8_t b, const uint8_t a) : r(r), g(g), b(b), a(a) {}
+    Color::Color(const uint8_t r, const uint8_t g, const uint8_t b, const uint8_t a) : r(r), g(g), b(b), a(a) {
+    }
 
     Color::Color(const uint32_t rgba) {
         r = rgba >> 24;
